@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>巫师牌记分器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body { 
+            font-family: "Microsoft YaHei", Arial, sans-serif; 
+            margin: 15px; 
+            line-height: 1.6;
+            background-color: #f5f5f7;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .section { 
+            margin: 20px 0; 
+            padding: 15px;
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+        }
+        h1, h2, h3 {
+            margin-bottom: 15px;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            color: #6a4c93;
+            padding: 10px 0;
+        }
+        h2 {
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 8px;
+            margin-top: 5px;
+            font-size: 1.3em;
+        }
+        h3 {
+            font-size: 1.1em;
+            color: #6a4c93;
+            padding-bottom: 5px;
+            border-bottom: 1px dashed #eee;
+        }
+        .round { 
+            margin: 15px 0; 
+            padding: 15px; 
+            border: 1px solid #f0f0f0; 
+            border-radius: 8px;
+            background-color: white;
+            transition: box-shadow 0.3s;
+        }
+        .round:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin: 10px 0;
+            font-size: 14px;
+        }
+        th, td { 
+            border: 1px solid #eee; 
+            padding: 10px 5px; 
+            text-align: center;
+        }
+        th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+            color: #555;
+        }
+        input { 
+            width: 100%; 
+            text-align: center; 
+            padding: 8px; 
+            border: 1px solid #ddd; 
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border 0.3s;
+        }
+        input:focus {
+            border-color: #6a4c93;
+            outline: none;
+        }
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin: 15px 0;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+        }
+        button { 
+            flex: 1;
+            padding: 12px; 
+            cursor: pointer; 
+            background: #6a4c93; 
+            color: white;
+            border: none; 
+            border-radius: 6px;
+            font-size: 15px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        button:hover { 
+            background: #573a7d;
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        #player-config input[type="number"] {
+            width: 80px;
+            display: inline-block;
+            margin: 0 10px;
+        }
+        #player-names {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        #player-names input {
+            flex: 1;
+            min-width: 120px;
+            padding: 10px;
+        }
+        .negative {
+            color: #e63946;
+            font-weight: bold;
+        }
+        .positive {
+            color: #2a9d8f;
+        }
+        #total-result table {
+            margin-top: 15px;
+        }
+        #total-result th {
+            padding: 12px;
+        }
+        @media (max-width: 480px) {
+            .section {
+                margin: 10px 0;
+                padding: 12px;
+            }
+            th, td {
+                padding: 8px 3px;
+                font-size: 12px;
+            }
+            button {
+                padding: 10px;
+                font-size: 14px;
+            }
+            h1 {
+                font-size: 1.5em;
+            }
+            h2 {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>巫师牌（Wizard）记分器</h1>
+
+        <!-- 玩家配置区 -->
+        <div class="section" id="player-config">
+            <h2>玩家设置</h2>
+            <label>玩家人数（3-6人）：</label>
+            <input type="number" id="player-count" min="3" max="6" value="4">
+            <button onclick="initPlayers()">确认人数</button>
+            <div id="player-names" style="margin-top: 12px;"></div>
+        </div>
+
+        <!-- 轮次记录区 -->
+        <div class="section" id="round-records">
+            <h2>轮次记录</h2>
+            
+            <!-- 初始按钮组 -->
+            <div class="button-group" id="initial-controls">
+                <button onclick="addRound()">添加新轮次</button>
+                <button onclick="calculateTotal()">计算总分</button>
+            </div>
+        </div>
+
+        <!-- 总分显示区 -->
+        <div class="section" id="total-result"></div>
+    </div>
+
+    <script>
+        let playerInputs = []; // 存储玩家姓名输入框
+        let roundCount = 0;    // 当前轮次（从1开始）
+
+        // 初始化玩家输入框
+        function initPlayers() {
+            const count = document.getElementById('player-count').value;
+            const container = document.getElementById('player-names');
+            container.innerHTML = ''; // 清空原有内容
+            playerInputs = [];
+
+            for (let i = 0; i < count; i++) {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.placeholder = `玩家${i+1}姓名（可留空）`;
+                container.appendChild(input);
+                playerInputs.push(input);
+            }
+        }
+
+        // 添加新轮次
+        function addRound() {
+            roundCount++;
+            const roundDiv = document.createElement('div');
+            roundDiv.className = 'round';
+            
+            // 轮次内容
+            roundDiv.innerHTML = `
+                <h3>第${roundCount}轮</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>玩家</th>
+                            <th>预估墩数（Bid）<br>(0~${roundCount})</th>
+                            <th>实际墩数（Trick）<br>(0~${roundCount})</th>
+                            <th>本轮得分</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            `;
+
+            // 生成玩家数据行（墩数输入框限制为非负数）
+            const tbody = roundDiv.querySelector('tbody');
+            playerInputs.forEach((input, index) => {
+                const playerName = input.value.trim() || `玩家${index+1}`;
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${playerName}</td>
+                    <td><input type="number" class="bid" min="0" max="${roundCount}" value="0"></td>
+                    <td><input type="number" class="trick" min="0" max="${roundCount}" value="0"></td>
+                    <td class="score">0</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // 添加操作按钮组到当前轮次下方
+            const buttonGroup = document.createElement('div');
+            buttonGroup.className = 'button-group';
+            buttonGroup.innerHTML = `
+                <button onclick="addRound()">添加新轮次</button>
+                <button onclick="calculateTotal()">计算总分</button>
+            `;
+            roundDiv.appendChild(buttonGroup);
+
+            // 将新轮次添加到记录区，放在初始按钮下方
+            const initialControls = document.getElementById('initial-controls');
+            initialControls.parentNode.insertBefore(roundDiv, initialControls.nextSibling);
+        }
+
+        // 计算总分
+        function calculateTotal() {
+            // 收集有效玩家名
+            const players = playerInputs.map(input => 
+                input.value.trim() || `玩家${playerInputs.indexOf(input)+1}`
+            );
+
+            // 初始化总分对象
+            const totalScores = {};
+            players.forEach(name => totalScores[name] = 0);
+
+            // 遍历所有轮次计算得分
+            const allRounds = document.querySelectorAll('.round');
+            allRounds.forEach(round => {
+                const rows = round.querySelectorAll('tbody tr');
+                rows.forEach(row => {
+                    const name = row.cells[0].textContent.trim();
+                    const bid = parseInt(row.querySelector('.bid').value) || 0;
+                    const trick = parseInt(row.querySelector('.trick').value) || 0;
+                    
+                    // 计算本轮得分（预测正确得分，错误扣分）
+                    let roundScore = 0;
+                    if (bid === trick) {
+                        roundScore = 20 + bid * 10;
+                    } else {
+                        // 预测错误时扣分，差值越大扣越多
+                        roundScore = -(Math.abs(bid - trick) * 10);
+                    }
+                    
+                    // 显示得分并添加正负样式
+                    const scoreCell = row.cells[3];
+                    scoreCell.textContent = roundScore;
+                    scoreCell.className = 'score ' + (roundScore < 0 ? 'negative' : 'positive');
+
+                    // 累加到总分
+                    totalScores[name] += roundScore;
+                });
+            });
+
+            // 生成总分展示HTML
+            let totalHtml = `
+                <h2>总分统计</h2>
+                <table>
+                    <thead>
+                        <tr><th>玩家</th><th>最终得分</th></tr>
+                    </thead>
+                    <tbody>
+            `;
+            // 按得分排序（从高到低）
+            const sortedPlayers = Object.keys(totalScores).sort((a, b) => totalScores[b] - totalScores[a]);
+            
+            sortedPlayers.forEach(name => {
+                const score = totalScores[name];
+                totalHtml += `<tr><td>${name}</td><td class="${score < 0 ? 'negative' : 'positive'}">${score}</td></tr>`;
+            });
+            totalHtml += `</tbody></table>`;
+            document.getElementById('total-result').innerHTML = totalHtml;
+        }
+
+        // 页面加载时初始化玩家
+        window.onload = function() {
+            initPlayers();
+        };
+    </script>
+</body>
+</html>
